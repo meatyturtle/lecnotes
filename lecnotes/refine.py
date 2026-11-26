@@ -51,7 +51,7 @@ def resolve_output(lec: Lecture, name: str) -> Path:
 
 def refine(lec: Lecture, source_name: str, instruction: str) -> Path:
     src = resolve_output(lec, source_name)
-    src_meta = json.loads((src / "meta.json").read_text())
+    src_meta = json.loads((src / lec.name("meta.json")).read_text())
     style = load_style(src_meta["style"])
     base = re.sub(r"-v\d+$", "", src.name)
     meta = {**src_meta, "parent": src.name, "refine": instruction}
@@ -59,8 +59,8 @@ def refine(lec: Lecture, source_name: str, instruction: str) -> Path:
     for f in render.fragment_paths(src):
         if not (out / "fragments" / f.name).exists():
             shutil.copy(f, out / "fragments" / f.name)
-    if (src / "glossary.json").exists():
-        shutil.copy(src / "glossary.json", out / "glossary.json")
+    if (src / lec.name("glossary.json")).exists():
+        shutil.copy(src / lec.name("glossary.json"), out / lec.name("glossary.json"))
 
     b = Bundle(lec)
     frags = render.fragment_paths(out)

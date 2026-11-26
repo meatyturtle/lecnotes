@@ -122,10 +122,11 @@ def _new_outdir(lec: Lecture, base: str, meta: dict) -> Path:
         d = lec.outputs_dir / name
         if not d.exists():
             (d / "fragments").mkdir(parents=True)
-            (d / "meta.json").write_text(json.dumps(meta, indent=2))
+            (d / lec.name("meta.json")).write_text(json.dumps(meta, indent=2))
             return d
-        old = json.loads((d / "meta.json").read_text()) if (d / "meta.json").exists() else {}
-        if old == meta and not (d / f"{name}.pdf").exists():
+        mpath = d / lec.name("meta.json")
+        old = json.loads(mpath.read_text()) if mpath.exists() else {}
+        if old == meta and not render.pdf_path(lec, d).exists():
             print(f"  resuming unfinished run in {d.name}")
             return d
         n += 1
@@ -155,7 +156,7 @@ def _generate_sections(b: Bundle, system, style: Style, outdir: Path, log: Path)
     todo = [s for s in b.sections if s["kind"] != "break"]
     outline = "\n".join(f"{s['id']}. {s['title']} ({s['kind']})" for s in todo)
     glossary: dict[str, str] = {}
-    gpath = outdir / "glossary.json"
+    gpath = outdir / b.lec.name("glossary.json")
     if gpath.exists():
         glossary = json.loads(gpath.read_text())
 

@@ -23,7 +23,7 @@ handout.pdf ──► 2 handout ─► slides/NN.png, slides.json ──┐ (dom
   --style / --ask ─► 5 generate (Claude, per section or whole lecture)
                                  └─► outputs/<style>/fragments/NNN.tex
                      6 render: template + lint + tectonic + auto-fix
-                                 └─► outputs/<style>/<style>.pdf
+                                 └─► outputs/<style>/dayN_<style>.pdf
           refine ──► edits fragments of an existing output → <style>-vN
           chat   ──► Q&A over the bundle (interactive)
                     └──────────────────────────────────────────────┘
@@ -38,7 +38,7 @@ handout.pdf ──► 2 handout ─► slides/NN.png, slides.json ──┐ (dom
 | 3 | `transcribe.py` | audio, handout vocabulary | `transcript.json` (`start`, `end`, `text` segments) | mlx-whisper, local GPU |
 | 4 | `align.py` | transcript, handout text, frames | `sections.json` | Claude (low effort) + numpy |
 | 5 | `generate.py` | the bundle, a style | `outputs/<name>/fragments/*.tex`, `glossary.json` | Claude |
-| 6 | `render.py` | fragments, template | `outputs/<name>/<name>.pdf` | tectonic, plus Claude for fixes |
+| 6 | `render.py` | fragments, template | `outputs/<name>/dayN_<name>.pdf` | tectonic, plus Claude for fixes |
 
 ### 1. Ingest
 ffmpeg extracts mono 16 kHz audio, which is what Whisper expects. It also extracts one frame every 2 seconds (`ingest.FRAME_INTERVAL`). Frame `n` corresponds to time `(n-1) × 2` s (`ingest.frame_time`).
@@ -144,18 +144,20 @@ Every call is logged to `work/<lecture>/usage.jsonl` with token counts and time.
 
 ```
 work/<lecture-id>/                 # lecture-id = slug of the video file name
-  meta.json                        # video path, handout path, title, duration
-  audio.wav  frames/  slides/      # stage 1–2 artefacts
-  slides.json  transcript.json  sections.json   # the lecture bundle
-  usage.jsonl                      # one line per model call
+  dayN_meta.json                   # video path, handout path, title, duration
+  dayN_audio.wav  frames/  slides/ # stage 1–2 artefacts
+  dayN_slides.json  dayN_transcript.json  dayN_sections.json   # the lecture bundle
+  dayN_usage.jsonl                 # one line per model call
   outputs/<style>[-vN]/
-    meta.json                      # style, --ask, parent version, refine instruction
+    dayN_meta.json                 # style, --ask, parent version, refine instruction
     fragments/NNN.tex              # one per section (the source of truth)
-    glossary.json
-    main.tex  main.log  <name>.pdf
+    dayN_glossary.json
+    dayN_main.tex  dayN_main.log  dayN_<name>.pdf
 ```
 
-Every stage checks for its output before running, so you can delete one file to redo one step. For example, deleting `sections.json` re-runs only alignment; `lecnotes notes` finishes an interrupted parse on its own.
+Every file is prefixed `dayN_` when the video file name contains "Day N" (`Lecture.prefix`); otherwise there is no prefix. Folders and the files inside `frames/`, `slides/` and `fragments/` are not prefixed.
+
+Every stage checks for its output before running, so you can delete one file to redo one step. For example, deleting `dayN_sections.json` re-runs only alignment; `lecnotes notes` finishes an interrupted parse on its own.
 
 ## Repository layout
 

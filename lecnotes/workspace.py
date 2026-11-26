@@ -47,8 +47,22 @@ class Lecture:
     def id(self) -> str:
         return self.dir.name
 
+    @property
+    def prefix(self) -> str:
+        """"day2_" when the video name contains "Day 2"; empty otherwise."""
+        m = re.search(r"(?:^|-)day-?(\d+)(?:-|$)", self.id)
+        return f"day{m.group(1)}_" if m else ""
+
+    def name(self, base: str) -> str:
+        """File name for an artefact of this lecture, e.g. glossary.json -> day2_glossary.json."""
+        return f"{self.prefix}{base}"
+
     # --- paths -------------------------------------------------------------
     def p(self, *parts: str) -> Path:
+        """Path inside the lecture folder. A bare file name (e.g. "transcript.json") gets the day
+        prefix; paths into subfolders ("slides/01.png", "frames/000123.jpg") are left as-is."""
+        if len(parts) == 1 and "/" not in parts[0] and "." in parts[0]:
+            return self.dir / self.name(parts[0])
         return self.dir.joinpath(*parts)
 
     @property

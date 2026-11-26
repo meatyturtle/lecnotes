@@ -40,7 +40,7 @@ lecnotes chat <lecture-id>                      # ask questions; answers cite [m
 lecnotes --backend api notes <lecture-id>       # pay-per-token API instead of your subscription
 ```
 
-Outputs are written to `work/<lecture-id>/outputs/<style>[-vN]/<name>.pdf`. Interrupted runs resume where they stopped.
+Outputs are written to `work/<lecture-id>/outputs/<style>[-vN]/day<N>_<style>[-vN].pdf` (the `day<N>_` prefix comes from "Day N" in the video file name, if present). Interrupted runs resume where they stopped.
 
 ## Which Claude account pays
 - **`claude-code` (default):** calls headless `claude -p`, billed to your Claude subscription and counted toward its usage limits. `LECNOTES_CC_MODEL=sonnet` uses less of the limit.

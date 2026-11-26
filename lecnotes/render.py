@@ -19,6 +19,11 @@ from .workspace import PKG, Lecture
 
 MAX_FIX_ROUNDS = 3
 
+
+def pdf_path(lec: Lecture, outdir: Path) -> Path:
+    """day2_detailed.pdf when the video name says "Day 2 …", else detailed.pdf."""
+    return outdir / lec.name(f"{outdir.name}.pdf")
+
 _env = Environment(
     loader=FileSystemLoader(PKG / "templates"),
     variable_start_string="<<", variable_end_string=">>",
@@ -54,7 +59,7 @@ def fragment_paths(outdir: Path) -> list[Path]:
 def assemble(lec: Lecture, outdir: Path, template: str, title: str, subtitle: str) -> Path:
     frags = [sanitize(p.read_text()) for p in fragment_paths(outdir)]
     glossary = []
-    gpath = outdir / "glossary.json"
+    gpath = outdir / lec.name("glossary.json")
     if gpath.exists():
         glossary = sorted(json.loads(gpath.read_text()).items(), key=lambda kv: kv[0].lower())
     tex = _env.get_template(f"{template}.tex.j2").render(
@@ -64,7 +69,7 @@ def assemble(lec: Lecture, outdir: Path, template: str, title: str, subtitle: st
         fragments=frags,
         glossary=glossary,
     )
-    main = outdir / "main.tex"
+    main = outdir / lec.name("main.tex")
     main.write_text(tex)
     return main
 
@@ -86,7 +91,7 @@ def _error_line(main: Path, log: str) -> int | None:
     sources = [texlog.read_text(errors="replace")] if texlog.exists() else []
     sources.append(log)
     for src in sources:
-        m = re.search(r"^l\.(\d+)", src, re.M) or re.search(r"error: main\.tex:(\d+):", src)
+        m = re.search(r"^l\.(\d+)", src, re.M) or re.search(rf"error: {re.escape(main.name)}:(\d+):", src)
         if m:
             return int(m.group(1))
     return None
@@ -139,13 +144,13 @@ def compile_pdf(lec: Lecture, outdir: Path, template: str, title: str, subtitle:
             main = assemble(lec, outdir, template, title, subtitle)
             ok, log = _tectonic(main)
             if ok:
-                pdf = outdir / f"{outdir.name}.pdf"
-                shutil.move(outdir / "main.pdf", pdf)
+                pdf = pdf_path(lec, outdir)
+                shutil.move(main.with_suffix(".pdf"), pdf)
                 return pdf
             errors = "\n".join(l for l in log.splitlines() if "error" in l.lower() or l.startswith("!"))[:3000]
             idx = _locate_fragment(main, log)
         if idx is None or attempt == MAX_FIX_ROUNDS:
-            raise SystemExit(f"LaTeX compilation failed (see {outdir}/main.log):\n{errors or log[-3000:]}")
+            raise SystemExit(f"LaTeX compilation failed (see {outdir / lec.name('main.log')}):\n{errors or log[-3000:]}")
         frag_path = fragment_paths(outdir)[idx]
         print(f"  compile error in {frag_path.name}; asking Claude to fix (round {attempt + 1})…")
         fixed = llm.complete(
