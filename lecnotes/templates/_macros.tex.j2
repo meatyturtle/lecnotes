@@ -1,0 +1,16 @@
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,longtable,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{<< lecdir >>/}}
+\newcommand{\ts}[1]{\mbox{\textcolor{gray}{\scriptsize[#1]}}}
+\newcommand{\slideimg}[1]{\begin{center}\includegraphics[width=0.75\linewidth,height=0.45\textheight,keepaspectratio]{#1}\end{center}}
+\newcommand{\keyframe}[1]{\begin{center}\includegraphics[width=0.6\linewidth]{#1}\end{center}}
+\newcommand{\note}[1]{\textcolor{teal}{\small\emph{(Note: #1)}}}
+\newtcolorbox{keypoint}{colback=orange!6,colframe=orange!70!black,title=Lecturer emphasised,fonttitle=\bfseries\small,breakable}
+\newtcolorbox{definition}[1]{colback=blue!4,colframe=blue!50!black,title={Definition: #1},fonttitle=\bfseries\small,breakable}
+\newtcolorbox{example}{colback=green!4,colframe=green!40!black,title=Example,fonttitle=\bfseries\small,breakable}

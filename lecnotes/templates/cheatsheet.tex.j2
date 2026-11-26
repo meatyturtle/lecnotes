@@ -1,0 +1,22 @@
+\documentclass[8pt,a4paper,landscape]{extarticle}
+\usepackage[margin=0.6cm]{geometry}
+<% include "_macros.tex.j2" %>
+\usepackage{multicol}
+\usepackage{titlesec}
+\titleformat*{\section}{\normalsize\bfseries\color{blue!50!black}}
+\titlespacing*{\section}{0pt}{3pt}{1pt}
+\setlist{nosep,leftmargin=*}
+\setlength{\parindent}{0pt}
+\setlength{\columnsep}{10pt}
+\pagestyle{empty}
+\begin{document}
+\begin{multicols*}{3}
+{\large\textbf{<< title >>}}\\[-2pt]
+{\scriptsize << subtitle >>}
+<% for frag in fragments %>
+%%% FRAGMENT << loop.index0 >> BEGIN
+<< frag >>
+%%% FRAGMENT << loop.index0 >> END
+<% endfor %>
+\end{multicols*}
+\end{document}

@@ -1,0 +1,26 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+<% include "_macros.tex.j2" %>
+\setlength{\parskip}{0.5em}\setlength{\parindent}{0pt}
+\title{<< title >>}
+\author{<< subtitle >>}
+\date{}
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+<% for frag in fragments %>
+%%% FRAGMENT << loop.index0 >> BEGIN
+<< frag >>
+%%% FRAGMENT << loop.index0 >> END
+<% endfor %>
+<% if glossary %>
+\appendix
+\section{Glossary}
+\begin{description}[style=nextline,nosep]
+<% for term, definition in glossary %>
+\item[<< term >>] << definition >>
+<% endfor %>
+\end{description}
+<% endif %>
+\end{document}
