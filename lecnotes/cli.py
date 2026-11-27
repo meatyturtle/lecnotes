@@ -29,7 +29,9 @@ def main(
 @app.command()
 def parse(
     video: Path = typer.Argument(..., exists=True, dir_okay=False, help="Lecture recording (mp4/mov/…)"),
-    slides_pdf: Optional[Path] = typer.Option(None, "--slides", exists=True, dir_okay=False, help="Lecturer's handout PDF"),
+    slides_pdf: Optional[list[Path]] = typer.Option(
+        None, "--slides", exists=True, dir_okay=False,
+        help="Lecturer's handout PDF. Repeat to combine several (pages are numbered across them)."),
     title: Optional[str] = typer.Option(None, help="Title for the notes (default: video file name)"),
     language: str = typer.Option("en", help="Spoken language code for Whisper, or 'auto' to detect"),
     max_minutes: Optional[float] = typer.Option(None, help="Only use the first N minutes (for quick tests)"),
@@ -47,10 +49,17 @@ def parse(
     lec.dir.mkdir(parents=True, exist_ok=True)
     meta = {
         "video": str(video.resolve()),
-        "slides": str(slides_pdf.resolve()) if slides_pdf else None,
+        "slides": [str(s.resolve()) for s in slides_pdf] if slides_pdf else [],
         "title": title or video.stem,
         "duration": ingest.duration(src),
     }
+    old = lec.read("meta.json") if lec.has("meta.json") else {}
+    if old.get("slides") not in (None, meta["slides"]) and not force:
+        # handouts changed: redo the handout and alignment stages, keep the transcript
+        print("  handouts changed: re-rendering handout and re-aligning (transcript kept)")
+        for f in ("slides.json", "sections.json"):
+            if lec.has(f):
+                lec.p(f).unlink()
     lec.write("meta.json", meta)
     print(f"[{lec.id}]")
     print("1/4 ingest");     ingest.run(lec, src, force)
@@ -94,7 +103,7 @@ def chat(lecture: str = typer.Argument(...)) -> None:
 @app.command()
 def run(
     video: Path = typer.Argument(..., exists=True, dir_okay=False),
-    slides_pdf: Optional[Path] = typer.Option(None, "--slides", exists=True, dir_okay=False),
+    slides_pdf: Optional[list[Path]] = typer.Option(None, "--slides", exists=True, dir_okay=False),
     style: str = typer.Option("detailed", "--style", "-s"),
     ask: Optional[str] = typer.Option(None, "--ask", "-a"),
     max_minutes: Optional[float] = typer.Option(None),

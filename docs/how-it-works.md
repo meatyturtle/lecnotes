@@ -44,6 +44,8 @@ handout.pdf ──► 2 handout ─► slides/NN.png, slides.json ──┐ (dom
 ffmpeg extracts mono 16 kHz audio, which is what Whisper expects. It also extracts one frame every 2 seconds (`ingest.FRAME_INTERVAL`). Frame `n` corresponds to time `(n-1) × 2` s (`ingest.frame_time`).
 
 ### 2. Handout
+`--slides` can be given more than once. Pages are numbered consecutively across the handouts, and each page records its `source` file and `source_page`, so the writer can cite the original. If you re-run `parse` with a different set of handouts, only this stage and alignment are redone; the transcript is kept.
+
 Each PDF page is rendered at 2× scale to PNG, which is used as the image Claude sees and as the figure embedded in the notes. Its text layer is also extracted. `slides.vocabulary()` picks up to 50 domain terms from the handout: words from section headings first, then the most frequent terms, with stop words removed and plurals grouped. These terms prime the speech recogniser.
 
 ### 3. Transcribe

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import llm, render, transcribe
 from .ingest import frame_time
-from .slides import handout_text
+from .slides import handout_text, page_label
 from .workspace import PKG, Lecture, fmt_ts
 
 MAX_SLIDE_IMAGES_PER_SECTION = 4
@@ -211,7 +211,7 @@ def _generate_whole(b: Bundle, system, style: Style, outdir: Path, log: Path) ->
         return
     content: list[dict] = []
     for p in b.pages:
-        content.append(llm.text_block(f"Handout page {p['page']}:"))
+        content.append(llm.text_block(f"{page_label(p)}:"))
         content.append(llm.image_block(b.lec.p(p["image"])))
     content.append(llm.text_block(
         f"<transcript>\n{b.transcript_by_section()}\n</transcript>\n\n"

@@ -52,6 +52,23 @@ def latex_escape(s: str) -> str:
     return re.sub(r"([&%$#_])", r"\\\1", s)
 
 
+_MATH = re.compile(r"(\$[^$]+\$|\\\(.+?\\\))")
+
+
+def glossary_tex(s: str) -> str:
+    """Glossary lines are short mixed text/math written by the model and placed outside any
+    fragment, so make them safe: keep $...$ math, escape specials (unescaped _ & # % ^) elsewhere."""
+    s = sanitize(s)
+    s = re.sub(r"\\+(?=[_&#%$])", r"\\", s)  # writer sometimes double-escapes: 0.2\\% -> 0.2\%
+    s = s.replace("\\\\", " ")                 # no line breaks inside a glossary line
+    parts = _MATH.split(s)
+    for i in range(0, len(parts), 2):  # even indices are outside math
+        parts[i] = re.sub(r"(?<!\\)([_&#%])", r"\\\1", parts[i])
+        parts[i] = re.sub(r"(?<!\\)\^", r"\\^{}", parts[i])
+    out = "".join(parts)
+    return out if brace_problem(out) is None else latex_escape(re.sub(r"[{}\\$]", "", s))
+
+
 def fragment_paths(outdir: Path) -> list[Path]:
     return sorted((outdir / "fragments").glob("*.tex"))
 
@@ -61,7 +78,8 @@ def assemble(lec: Lecture, outdir: Path, template: str, title: str, subtitle: st
     glossary = []
     gpath = outdir / lec.name("glossary.json")
     if gpath.exists():
-        glossary = sorted(json.loads(gpath.read_text()).items(), key=lambda kv: kv[0].lower())
+        glossary = sorted(((glossary_tex(k), glossary_tex(v)) for k, v in json.loads(gpath.read_text()).items()),
+                          key=lambda kv: kv[0].lower())
     tex = _env.get_template(f"{template}.tex.j2").render(
         lecdir=lec.dir.as_posix(),
         title=latex_escape(title),
@@ -130,6 +148,25 @@ def brace_problem(tex: str) -> str | None:
     if opened_at:
         ln = opened_at[-1]
         return f"Unbalanced braces: '{{' opened on line {ln} is never closed: {tex.splitlines()[ln-1].strip()[:200]}"
+    return env_problem(tex)
+
+
+def env_problem(tex: str) -> str | None:
+    """An unclosed \\begin{X} only errors at \\end{document}, outside every fragment, so check here."""
+    stack: list[tuple[str, int]] = []
+    for ln, line in enumerate(tex.splitlines(), 1):
+        line = line.split("%")[0] if "\\%" not in line else line
+        for kind, env in re.findall(r"\\(begin|end)\{([^}]+)\}", line):
+            if kind == "begin":
+                stack.append((env, ln))
+            elif not stack or stack[-1][0] != env:
+                return f"Environment mismatch: \\end{{{env}}} on line {ln} does not match " + (
+                    f"\\begin{{{stack[-1][0]}}} from line {stack[-1][1]}" if stack else "any open \\begin")
+            else:
+                stack.pop()
+    if stack:
+        env, ln = stack[-1]
+        return f"Environment never closed: \\begin{{{env}}} on line {ln} has no matching \\end{{{env}}}"
     return None
 
 

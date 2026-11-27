@@ -26,6 +26,7 @@ source .venv/bin/activate
 ```bash
 # Parse once (about 10 min for a 2-hour lecture on an M4). --max-minutes 10 for a quick test.
 lecnotes parse LECTURE.mp4 --slides handout.pdf --title "Composite Materials – Ch.1"
+lecnotes parse LECTURE.mp4 --slides ch0.pdf --slides ch1.pdf    # several handouts; re-run with new ones to re-align only
 
 lecnotes list                                   # parsed lectures, their outputs, spend
 lecnotes styles                                 # available presets

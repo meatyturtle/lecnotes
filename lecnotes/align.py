@@ -54,7 +54,8 @@ def _slide_index(pages: list[dict]) -> str:
     out = []
     for p in pages:
         snippet = " ".join(p["text"].split())[:350]
-        out.append(f"p{p['page']}: {snippet}")
+        src = f" [{p['source']} p.{p['source_page']}]" if "source" in p else ""
+        out.append(f"p{p['page']}{src}: {snippet}")
     return "\n".join(out) or "(no handout provided)"
 
 

@@ -11,23 +11,41 @@ import pypdfium2 as pdfium
 from .workspace import Lecture
 
 
-def run(lec: Lecture, pdf_path: Path | None, force: bool = False) -> list[dict]:
+def run(lec: Lecture, pdf_paths: list[Path] | Path | None, force: bool = False) -> list[dict]:
+    """Render every handout PDF, numbering pages consecutively across files.
+
+    Each page keeps its `source` (file name) and `source_page` so notes can cite the original.
+    """
     if lec.has("slides.json") and not force:
         return lec.read("slides.json")
+    if isinstance(pdf_paths, Path):
+        pdf_paths = [pdf_paths]
     pages: list[dict] = []
-    if pdf_path is not None:
-        print("  rendering handout pages…")
+    if pdf_paths:
+        print(f"  rendering {len(pdf_paths)} handout(s)…")
+        if lec.slides_dir.exists():
+            for old in lec.slides_dir.glob("*.png"):
+                old.unlink()
         lec.slides_dir.mkdir(parents=True, exist_ok=True)
-        pdf = pdfium.PdfDocument(str(pdf_path))
-        for i in range(len(pdf)):
-            page = pdf[i]
-            n = i + 1
-            img = page.render(scale=2).to_pil()
-            img.save(lec.slides_dir / f"{n:02d}.png")
-            text = page.get_textpage().get_text_range().replace("\r", "")
-            pages.append({"page": n, "image": f"slides/{n:02d}.png", "text": text.strip()})
+        for pdf_path in pdf_paths:
+            pdf = pdfium.PdfDocument(str(pdf_path))
+            for i in range(len(pdf)):
+                page = pdf[i]
+                n = len(pages) + 1
+                img = page.render(scale=2).to_pil()
+                img.save(lec.slides_dir / f"{n:02d}.png")
+                text = page.get_textpage().get_text_range().replace("\r", "")
+                pages.append({"page": n, "image": f"slides/{n:02d}.png", "text": text.strip(),
+                              "source": pdf_path.name, "source_page": i + 1})
     lec.write("slides.json", pages)
     return pages
+
+
+def page_label(p: dict) -> str:
+    """'Handout page 30 (Intro.pdf p.4)' when several handouts are combined."""
+    if "source" in p:
+        return f"Handout page {p['page']} ({p['source']} p.{p['source_page']})"
+    return f"Handout page {p['page']}"
 
 
 _STOP = set(
@@ -72,4 +90,4 @@ def vocabulary(pages: list[dict], limit: int = 50) -> list[str]:
 
 
 def handout_text(pages: list[dict]) -> str:
-    return "\n\n".join(f"=== Handout page {p['page']} ===\n{p['text']}" for p in pages)
+    return "\n\n".join(f"=== {page_label(p)} ===\n{p['text']}" for p in pages)
