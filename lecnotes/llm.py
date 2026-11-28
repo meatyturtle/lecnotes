@@ -13,6 +13,7 @@ import base64
 import copy
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -114,6 +115,37 @@ def _strip_private(messages: list[dict]) -> list[dict]:
     return messages
 
 
+# Subscription usage limit: wait and retry instead of failing the run.
+LIMIT_WAIT_SECS = float(os.environ.get("LECNOTES_LIMIT_WAIT_HOURS", "5")) * 3600
+LIMIT_RETRIES = int(os.environ.get("LECNOTES_LIMIT_RETRIES", "3"))
+_LIMIT_RE = re.compile(r"usage limit|hit your (usage )?limit|limit reached|limit will reset|"
+                       r"out of (extra )?usage|rate[_ ]limit", re.I)
+
+
+def _usage_limit(text: str) -> str | None:
+    """The matching line if claude -p stopped because the subscription limit was reached."""
+    for line in text.splitlines():
+        if _LIMIT_RE.search(line):
+            return line.strip()
+    return None
+
+
+def _succeeded(stdout: str) -> bool:
+    try:
+        out = json.loads(stdout)
+    except json.JSONDecodeError:
+        return False
+    return not out.get("is_error") and out.get("subtype") == "success"
+
+
+def _wait_until(deadline: float, why: str) -> None:
+    """Sleep in short steps against the wall clock, so a laptop waking from sleep resumes on time."""
+    print(f"    ⏸ {why}; retrying at {time.strftime('%a %H:%M', time.localtime(deadline))}", flush=True)
+    while (left := deadline - time.time()) > 0:
+        time.sleep(min(60, left))
+    print("    ▶ retrying now", flush=True)
+
+
 def _complete_cc(*, system, messages, effort, schema, log_path, label) -> str:
     """Same request through headless Claude Code. Images are passed as file paths it reads."""
     if len(messages) != 1 or messages[0]["role"] != "user":
@@ -156,8 +188,15 @@ def _complete_cc(*, system, messages, effort, schema, log_path, label) -> str:
             cmd += ["--json-schema", json.dumps(schema)]
         if CC_MODEL:
             cmd += ["--model", CC_MODEL]
-        t0 = time.time()
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=tmp, timeout=CC_TIMEOUT)
+        for attempt in range(LIMIT_RETRIES + 1):
+            t0 = time.time()
+            r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=tmp, timeout=CC_TIMEOUT)
+            hit = None if _succeeded(r.stdout) else _usage_limit(r.stdout + "\n" + r.stderr)
+            if hit is None:
+                break
+            if attempt == LIMIT_RETRIES:
+                raise LLMError(f"[{label}] still at the usage limit after {LIMIT_RETRIES} retries: {hit}")
+            _wait_until(time.time() + LIMIT_WAIT_SECS, f"[{label}] usage limit hit ({hit[:120]})")
 
     try:
         out = json.loads(r.stdout)

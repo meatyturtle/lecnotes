@@ -188,7 +188,7 @@ docs/how-it-works.md
 - **ASR accuracy** depends on the speaker's accent. The writer corrects terms in context, but names and numbers in garbled passages can be wrong. The notes mark these with `\note{}` instead of guessing.
 - **Board content** is only recovered when the writing is large enough to read in a 480p frame.
 - **Sections are written independently**, so a little repetition between neighbouring sections is possible.
-- **Subscription rate limits:** on a Pro plan a call can stall for minutes. Re-running resumes from the last finished section.
+- **Subscription usage limits:** on a Pro plan a call can stall for minutes. If Claude Code reports that the usage limit was reached, the call waits 5 hours and retries, up to 3 times (`LECNOTES_LIMIT_WAIT_HOURS`, `LECNOTES_LIMIT_RETRIES`). For long batches, run under `caffeinate -i` so the Mac doesn't idle-sleep. Re-running also resumes from the last finished section.
 - **Privacy:** frames sent to the model can show students in the room.
 
 ## Roadmap

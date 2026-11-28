@@ -73,11 +73,12 @@ def fragment_paths(outdir: Path) -> list[Path]:
     return sorted((outdir / "fragments").glob("*.tex"))
 
 
-def assemble(lec: Lecture, outdir: Path, template: str, title: str, subtitle: str) -> Path:
+def assemble(lec: Lecture, outdir: Path, template: str, title: str, subtitle: str,
+             with_glossary: bool = True) -> Path:
     frags = [sanitize(p.read_text()) for p in fragment_paths(outdir)]
     glossary = []
     gpath = outdir / lec.name("glossary.json")
-    if gpath.exists():
+    if with_glossary and gpath.exists():
         glossary = sorted(((glossary_tex(k), glossary_tex(v)) for k, v in json.loads(gpath.read_text()).items()),
                           key=lambda kv: kv[0].lower())
     tex = _env.get_template(f"{template}.tex.j2").render(
@@ -172,13 +173,14 @@ def env_problem(tex: str) -> str | None:
 
 def compile_pdf(lec: Lecture, outdir: Path, template: str, title: str, subtitle: str) -> Path:
     fix_prompt = (PKG / "prompts" / "fix_latex.md").read_text()
-    for attempt in range(MAX_FIX_ROUNDS + 1):
+    with_glossary = True
+    for attempt in range(MAX_FIX_ROUNDS + 2):
         lint = [(i, brace_problem(sanitize(p.read_text()))) for i, p in enumerate(fragment_paths(outdir))]
         lint = [(i, e) for i, e in lint if e]
         if lint:
             idx, errors = lint[0]
         else:
-            main = assemble(lec, outdir, template, title, subtitle)
+            main = assemble(lec, outdir, template, title, subtitle, with_glossary)
             ok, log = _tectonic(main)
             if ok:
                 pdf = pdf_path(lec, outdir)
@@ -186,7 +188,12 @@ def compile_pdf(lec: Lecture, outdir: Path, template: str, title: str, subtitle:
                 return pdf
             errors = "\n".join(l for l in log.splitlines() if "error" in l.lower() or l.startswith("!"))[:3000]
             idx = _locate_fragment(main, log)
-        if idx is None or attempt == MAX_FIX_ROUNDS:
+        if idx is None and with_glossary and (outdir / lec.name("glossary.json")).exists():
+            # error outside every fragment: most likely the generated glossary; drop it rather than fail
+            print("  compile error outside the sections; rebuilding without the glossary appendix")
+            with_glossary = False
+            continue
+        if idx is None or attempt >= MAX_FIX_ROUNDS:
             raise SystemExit(f"LaTeX compilation failed (see {outdir / lec.name('main.log')}):\n{errors or log[-3000:]}")
         frag_path = fragment_paths(outdir)[idx]
         print(f"  compile error in {frag_path.name}; asking Claude to fix (round {attempt + 1})…")

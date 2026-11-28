@@ -44,7 +44,7 @@ lecnotes --backend api notes <lecture-id>       # pay-per-token API instead of y
 Outputs are written to `work/<lecture-id>/outputs/<style>[-vN]/day<N>_<style>[-vN].pdf` (the `day<N>_` prefix comes from "Day N" in the video file name, if present). Interrupted runs resume where they stopped.
 
 ## Which Claude account pays
-- **`claude-code` (default):** calls headless `claude -p`, billed to your Claude subscription and counted toward its usage limits. `LECNOTES_CC_MODEL=sonnet` uses less of the limit.
+- **`claude-code` (default):** calls headless `claude -p`, billed to your Claude subscription and counted toward its usage limits. `LECNOTES_CC_MODEL=sonnet` uses less of the limit. If you hit the limit, calls wait 5 hours and retry automatically.
 - **`api`:** the Anthropic API, billed per token. A full 2-hour lecture in the detailed style costs roughly $1.50–3. Use this for a hosted product.
 
 ## Adding a style
